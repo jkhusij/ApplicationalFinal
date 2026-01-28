@@ -1,0 +1,10 @@
+<= end))
+                    {
+                        col.Item().PaddingBottom(5).Text(entry.Title).FontSize(18).SemiBold();
+                        col.Item().PaddingBottom(10).Text(entry.Content);
+                    }
+                });
+            });
+        }).GeneratePdf("JournalExport.pdf");
+    }
+}

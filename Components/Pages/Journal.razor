@@ -1,0 +1,23 @@
+﻿@page "/journal"
+@inject JournalApp.Services.DatabaseService DB
+<div style="padding:20px;">
+    <h2>✍️ New Journal</h2>
+    <input @bind="entry.Title" placeholder="Title" /><br />
+    <textarea @bind="entry.Content" placeholder="Write here..." style="height:200px; width:100%;"></textarea><br />
+    <label>Mood:</label>
+    <select @bind="entry.PrimaryMood">
+        <option value="Positive">Happy</option>
+        <option value="Neutral">Calm</option>
+        <option value="Negative">Sad</option>
+    </select><br />
+    <button @onclick="Save">Save Entry</button>
+    <p>@status</p>
+</div>
+@code {
+    JournalApp.Models.JournalEntry entry = new();
+    string status;
+    async Task Save()
+    {
+        status = await DB.SaveEntryAsync(entry);
+    }
+}

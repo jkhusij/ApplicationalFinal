@@ -1,0 +1,304 @@
+﻿@page "/view-entries"
+@inject JournalService JournalService
+@inject NavigationManager Navigation
+
+<PageTitle>All Entries - Personal Journal</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">📖 All Journal Entries</MudText>
+
+<!-- Search and Filter Section -->
+<MudCard Elevation="2" Class="mb-4">
+    <MudCardContent>
+        <MudGrid>
+            <!-- Search Box -->
+            <MudItem xs="12" md="4">
+                <MudTextField @bind-Value="_searchTerm" 
+                             Label="Search" 
+                             Variant="Variant.Outlined"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Search"
+                             OnKeyUp="OnSearchKeyUp"
+                             Placeholder="Search by title or content..." />
+            </MudItem>
+
+            <!-- Date Range Start -->
+            <MudItem xs="12" md="3">
+                <MudDatePicker @bind-Date="_startDate" 
+                              Label="From Date" 
+                              Variant="Variant.Outlined"
+                              Clearable="true" />
+            </MudItem>
+
+            <!-- Date Range End -->
+            <MudItem xs="12" md="3">
+                <MudDatePicker @bind-Date="_endDate" 
+                              Label="To Date" 
+                              Variant="Variant.Outlined"
+                              Clearable="true" />
+            </MudItem>
+
+            <!-- Filter Button -->
+            <MudItem xs="12" md="2">
+                <MudButton Variant="Variant.Filled" 
+                          Color="Color.Primary" 
+                          FullWidth="true"
+                          OnClick="ApplyFilters">
+                    Apply Filters
+                </MudButton>
+            </MudItem>
+
+            <!-- Mood Filter -->
+            <MudItem xs="12" md="4">
+                <MudSelect @bind-Value="_filterMood" 
+                          Label="Filter by Mood" 
+                          Variant="Variant.Outlined"
+                          Clearable="true">
+                    @foreach (var mood in MoodOptions.AllMoods())
+                    {
+                        <MudSelectItem Value="@mood.Key">@mood.Key</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <!-- Tag Filter -->
+            <MudItem xs="12" md="4">
+                <MudTextField @bind-Value="_filterTag" 
+                             Label="Filter by Tag" 
+                             Variant="Variant.Outlined"
+                             Placeholder="E.g., work, health, family" />
+            </MudItem>
+
+            <!-- Clear Filters -->
+            <MudItem xs="12" md="4">
+                <MudButton Variant="Variant.Outlined" 
+                          Color="Color.Secondary" 
+                          FullWidth="true"
+                          OnClick="ClearFilters">
+                    Clear All Filters
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudCardContent>
+</MudCard>
+
+<!-- Results Info -->
+<MudText Typo="Typo.body1" Class="mb-2">
+    Showing @_entries.Count of @_totalEntries entries
+</MudText>
+
+<!-- Entries List -->
+@if (_isLoading)
+{
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+}
+else if (!_entries.Any())
+{
+    <MudAlert Severity="Severity.Info">
+        No entries found. Try adjusting your filters or 
+        <MudLink Href="/write-entry">write your first entry</MudLink>!
+    </MudAlert>
+}
+else
+{
+    <MudGrid>
+        @foreach (var entry in _entries)
+        {
+            <MudItem xs="12">
+                <MudCard Elevation="2" Class="cursor-pointer" @onclick="@(() => EditEntry(entry))">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">
+                                @(!string.IsNullOrEmpty(entry.Title) ? entry.Title : "Untitled Entry")
+                            </MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                📅 @entry.EntryDate.ToString("dddd, MMMM dd, yyyy")
+                            </MudText>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" 
+                                         Color="Color.Primary" 
+                                         OnClick="@(() => EditEntry(entry))" />
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <!-- Content Preview -->
+                        <MudText Typo="Typo.body2" Class="mb-2">
+                            @(entry.Content.Length > 200 ? entry.Content.Substring(0, 200) + "..." : entry.Content)
+                        </MudText>
+
+                        <!-- Moods -->
+                        <div class="mb-2">
+                            <MudChip Size="Size.Small" Color="@GetMoodColor(entry.PrimaryMoodCategory)">
+                                😊 @entry.PrimaryMood
+                            </MudChip>
+                            @if (!string.IsNullOrEmpty(entry.SecondaryMood1))
+                            {
+                                <MudChip Size="Size.Small" Color="@GetMoodColor(entry.SecondaryMood1Category)">
+                                    @entry.SecondaryMood1
+                                </MudChip>
+                            }
+                            @if (!string.IsNullOrEmpty(entry.SecondaryMood2))
+                            {
+                                <MudChip Size="Size.Small" Color="@GetMoodColor(entry.SecondaryMood2Category)">
+                                    @entry.SecondaryMood2
+                                </MudChip>
+                            }
+                        </div>
+
+                        <!-- Tags -->
+                        @if (!string.IsNullOrEmpty(entry.Tags))
+                        {
+                            <div>
+                                @foreach (var tag in entry.GetTagsList())
+                                {
+                                    <MudChip Size="Size.Small" Variant="Variant.Outlined">
+                                        🏷️ @tag
+                                    </MudChip>
+                                }
+                            </div>
+                        }
+
+                        <!-- Metadata -->
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+                            💬 @entry.WordCount words | 
+                            Updated: @entry.UpdatedAt.ToString("g")
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <!-- Pagination -->
+    <MudPagination Class="mt-4" 
+                   Count="@_totalPages" 
+                   Selected="@_currentPage" 
+                   SelectedChanged="OnPageChanged"
+                   Color="Color.Primary"
+                   BoundaryCount="1"
+                   MiddleCount="3" />
+}
+
+@code {
+    private bool _isLoading = true;
+    private List<JournalEntry> _entries = new();
+    private int _totalEntries = 0;
+    private int _currentPage = 1;
+    private int _pageSize = 10;
+    private int _totalPages = 1;
+
+    // Filters
+    private string _searchTerm = string.Empty;
+    private DateTime? _startDate = null;
+    private DateTime? _endDate = null;
+    private string _filterMood = string.Empty;
+    private string _filterTag = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEntries();
+    }
+
+    private async Task LoadEntries()
+    {
+        _isLoading = true;
+
+        try
+        {
+            // Determine which method to use based on active filters
+            if (!string.IsNullOrWhiteSpace(_searchTerm))
+            {
+                // Search by text
+                _entries = await JournalService.SearchEntriesAsync(_searchTerm);
+            }
+            else if (_startDate.HasValue && _endDate.HasValue)
+            {
+                // Filter by date range
+                var start = DateOnly.FromDateTime(_startDate.Value);
+                var end = DateOnly.FromDateTime(_endDate.Value);
+                _entries = await JournalService.GetEntriesByDateRangeAsync(start, end);
+            }
+            else if (!string.IsNullOrWhiteSpace(_filterMood))
+            {
+                // Filter by mood
+                _entries = await JournalService.GetEntriesByMoodAsync(_filterMood);
+            }
+            else if (!string.IsNullOrWhiteSpace(_filterTag))
+            {
+                // Filter by tag
+                _entries = await JournalService.GetEntriesByTagAsync(_filterTag);
+            }
+            else
+            {
+                // Get paginated entries (default)
+                _totalEntries = await JournalService.GetTotalEntriesAsync();
+                _totalPages = (int)Math.Ceiling(_totalEntries / (double)_pageSize);
+                _entries = await JournalService.GetEntriesAsync(_currentPage, _pageSize);
+            }
+
+            // If using filters, update total count
+            if (!string.IsNullOrWhiteSpace(_searchTerm) || _startDate.HasValue || 
+                !string.IsNullOrWhiteSpace(_filterMood) || !string.IsNullOrWhiteSpace(_filterTag))
+            {
+                _totalEntries = _entries.Count;
+                _totalPages = 1;
+                _currentPage = 1;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading entries: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        _currentPage = page;
+        await LoadEntries();
+    }
+
+    private async Task OnSearchKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await ApplyFilters();
+        }
+    }
+
+    private async Task ApplyFilters()
+    {
+        _currentPage = 1;
+        await LoadEntries();
+    }
+
+    private async Task ClearFilters()
+    {
+        _searchTerm = string.Empty;
+        _startDate = null;
+        _endDate = null;
+        _filterMood = string.Empty;
+        _filterTag = string.Empty;
+        _currentPage = 1;
+        await LoadEntries();
+    }
+
+    private void EditEntry(JournalEntry entry)
+    {
+        Navigation.NavigateTo("/write-entry");
+    }
+
+    private Color GetMoodColor(string? moodCategory)
+    {
+        return moodCategory switch
+        {
+            "Positive" => Color.Success,
+            "Neutral" => Color.Info,
+            "Negative" => Color.Error,
+            _ => Color.Default
+        };
+    }
+}

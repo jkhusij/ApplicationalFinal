@@ -1,0 +1,258 @@
+﻿@page "/dashboard"
+@inject JournalService JournalService
+@inject AnalyticsService AnalyticsService
+@inject NavigationManager Navigation
+
+<PageTitle>Dashboard - Personal Journal</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">📊 Dashboard</MudText>
+
+@if (_isLoading)
+{
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+}
+else
+{
+    <MudGrid>
+        <!-- Quick Stats Cards -->
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Elevation="2">
+                <MudCardContent>
+                    <MudText Typo="Typo.h6" Color="Color.Primary">📅 Total Entries</MudText>
+                    <MudText Typo="Typo.h3">@_totalEntries</MudText>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Elevation="2">
+                <MudCardContent>
+                    <MudText Typo="Typo.h6" Color="Color.Success">🔥 Current Streak</MudText>
+                    <MudText Typo="Typo.h3">@_currentStreak</MudText>
+                    <MudText Typo="Typo.body2">days in a row</MudText>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Elevation="2">
+                <MudCardContent>
+                    <MudText Typo="Typo.h6" Color="Color.Warning">🏆 Longest Streak</MudText>
+                    <MudText Typo="Typo.h3">@_longestStreak</MudText>
+                    <MudText Typo="Typo.body2">days total</MudText>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Elevation="2">
+                <MudCardContent>
+                    <MudText Typo="Typo.h6" Color="Color.Info">😊 Most Frequent Mood</MudText>
+                    <MudText Typo="Typo.h3">@_mostFrequentMood</MudText>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Mood Distribution Chart -->
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="2">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">Mood Distribution</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    @if (_moodDistribution != null && _moodDistribution.Any())
+                    {
+                        <MudList>
+                            @foreach (var mood in _moodDistribution)
+                            {
+                                <MudListItem>
+                                    <div style="width: 100%;">
+                                        <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                                            <MudText>@mood.Key</MudText>
+                                            <MudText>@mood.Value.ToString("F1")%</MudText>
+                                        </div>
+                                        <MudProgressLinear Color="@GetMoodColor(mood.Key)" 
+                                                          Value="@mood.Value" 
+                                                          Size="Size.Medium" />
+                                    </div>
+                                </MudListItem>
+                            }
+                        </MudList>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Align="Align.Center">
+                            No data yet. Start writing entries!
+                        </MudText>
+                    }
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Most Used Tags -->
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="2">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">Most Used Tags</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    @if (_mostUsedTags != null && _mostUsedTags.Any())
+                    {
+                        <MudList>
+                            @foreach (var tag in _mostUsedTags.Take(10))
+                            {
+                                <MudListItem>
+                                    <div style="width: 100%;">
+                                        <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                                            <MudChip Size="Size.Small">@tag.Key</MudChip>
+                                            <MudText>@tag.Value times</MudText>
+                                        </div>
+                                        <MudProgressLinear Color="Color.Primary" 
+                                                          Value="@((tag.Value / (double)_mostUsedTags.First().Value) * 100)" 
+                                                          Size="Size.Small" />
+                                    </div>
+                                </MudListItem>
+                            }
+                        </MudList>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Align="Align.Center">
+                            No tags yet. Add tags to your entries!
+                        </MudText>
+                    }
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Quick Actions -->
+        <MudItem xs="12">
+            <MudCard Elevation="2">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">Quick Actions</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudStack Row="true" Spacing="3">
+                        <MudButton Variant="Variant.Filled" 
+                                  Color="Color.Primary" 
+                                  StartIcon="@Icons.Material.Filled.Edit"
+                                  OnClick="@(() => Navigation.NavigateTo("/write-entry"))">
+                            Write Today's Entry
+                        </MudButton>
+                        
+                        <MudButton Variant="Variant.Outlined" 
+                                  Color="Color.Secondary" 
+                                  StartIcon="@Icons.Material.Filled.List"
+                                  OnClick="@(() => Navigation.NavigateTo("/view-entries"))">
+                            View All Entries
+                        </MudButton>
+                        
+                        <MudButton Variant="Variant.Outlined" 
+                                  Color="Color.Tertiary" 
+                                  StartIcon="@Icons.Material.Filled.CalendarMonth"
+                                  OnClick="@(() => Navigation.NavigateTo("/calendar"))">
+                            Calendar View
+                        </MudButton>
+                    </MudStack>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Recent Entry Preview -->
+        @if (_todayEntry != null)
+        {
+            <MudItem xs="12">
+                <MudCard Elevation="2">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">Today's Entry</MudText>
+                        </CardHeaderContent>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6" GutterBottom="true">@_todayEntry.Title</MudText>
+                        <MudText Typo="Typo.body2" Class="mb-4">
+                            @(_todayEntry.Content.Length > 200 ? _todayEntry.Content.Substring(0, 200) + "..." : _todayEntry.Content)
+                        </MudText>
+                        <MudChip Size="Size.Small" Color="@GetMoodColor(_todayEntry.PrimaryMoodCategory)">
+                            @_todayEntry.PrimaryMood
+                        </MudChip>
+                        @if (!string.IsNullOrEmpty(_todayEntry.Tags))
+                        {
+                            @foreach (var tag in _todayEntry.GetTagsList())
+                            {
+                                <MudChip Size="Size.Small" Variant="Variant.Outlined">@tag</MudChip>
+                            }
+                        }
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+        else
+        {
+            <MudItem xs="12">
+                <MudAlert Severity="Severity.Info">
+                    You haven't written an entry today yet. 
+                    <MudLink Href="/write-entry">Write one now!</MudLink>
+                </MudAlert>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private bool _isLoading = true;
+    private int _totalEntries = 0;
+    private int _currentStreak = 0;
+    private int _longestStreak = 0;
+    private string _mostFrequentMood = "N/A";
+    private Dictionary<string, double> _moodDistribution = new();
+    private Dictionary<string, int> _mostUsedTags = new();
+    private JournalEntry? _todayEntry;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardData();
+    }
+
+    private async Task LoadDashboardData()
+    {
+        _isLoading = true;
+        
+        try
+        {
+            // Load all statistics
+            _totalEntries = await JournalService.GetTotalEntriesAsync();
+            _currentStreak = await AnalyticsService.GetCurrentStreakAsync();
+            _longestStreak = await AnalyticsService.GetLongestStreakAsync();
+            _mostFrequentMood = await AnalyticsService.GetMostFrequentMoodAsync() ?? "N/A";
+            _moodDistribution = await AnalyticsService.GetMoodDistributionAsync();
+            _mostUsedTags = await AnalyticsService.GetMostUsedTagsAsync();
+            _todayEntry = await JournalService.GetTodayEntryAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading dashboard: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private Color GetMoodColor(string moodCategory)
+    {
+        return moodCategory switch
+        {
+            "Positive" => Color.Success,
+            "Neutral" => Color.Info,
+            "Negative" => Color.Error,
+            _ => Color.Default
+        };
+    }
+}

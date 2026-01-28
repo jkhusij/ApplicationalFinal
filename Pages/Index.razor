@@ -1,0 +1,148 @@
+﻿@page "/"
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Login - Personal Journal</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16">
+    <MudPaper Class="pa-8" Elevation="3">
+        <MudText Typo="Typo.h3" Align="Align.Center" GutterBottom="true">
+            📔 Personal Journal
+        </MudText>
+        
+        @if (!_isPasswordSet)
+        {
+            <MudText Typo="Typo.h6" Align="Align.Center" Class="mt-4 mb-4">
+                Welcome! Let's set up your password first.
+            </MudText>
+            
+            <MudTextField @bind-Value="_password" 
+                         Label="Create Password" 
+                         InputType="InputType.Password" 
+                         Variant="Variant.Outlined"
+                         Class="mb-4" />
+            
+            <MudTextField @bind-Value="_confirmPassword" 
+                         Label="Confirm Password" 
+                         InputType="InputType.Password" 
+                         Variant="Variant.Outlined"
+                         Class="mb-4" />
+            
+            <MudButton Variant="Variant.Filled" 
+                      Color="Color.Primary" 
+                      FullWidth="true" 
+                      OnClick="SetPassword">
+                Set Password
+            </MudButton>
+        }
+        else
+        {
+            <MudText Typo="Typo.h6" Align="Align.Center" Class="mt-4 mb-4">
+                Enter your password to continue
+            </MudText>
+            
+            <MudTextField @bind-Value="_password" 
+                         Label="Password" 
+                         InputType="InputType.Password" 
+                         Variant="Variant.Outlined"
+                         Class="mb-4"
+                         OnKeyUp="@(e => { if (e.Key == "Enter") Login(); })" />
+            
+            <MudButton Variant="Variant.Filled" 
+                      Color="Color.Primary" 
+                      FullWidth="true" 
+                      OnClick="Login">
+                Login
+            </MudButton>
+        }
+        
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-4">
+                @_errorMessage
+            </MudAlert>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string _password = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private string _errorMessage = string.Empty;
+    private bool _isPasswordSet = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Check if password is already set
+        _isPasswordSet = await AuthService.IsPasswordSetAsync();
+        
+        // If user is already logged in, go to dashboard
+        if (AuthService.IsLoggedIn())
+        {
+            Navigation.NavigateTo("/dashboard");
+        }
+    }
+
+    private async Task SetPassword()
+    {
+        _errorMessage = string.Empty;
+        
+        // Validate passwords
+        if (string.IsNullOrWhiteSpace(_password))
+        {
+            _errorMessage = "Password cannot be empty!";
+            return;
+        }
+        
+        if (_password.Length < 4)
+        {
+            _errorMessage = "Password must be at least 4 characters!";
+            return;
+        }
+        
+        if (_password != _confirmPassword)
+        {
+            _errorMessage = "Passwords do not match!";
+            return;
+        }
+        
+        // Set the password
+        var success = await AuthService.SetPasswordAsync(_password);
+        
+        if (success)
+        {
+            _isPasswordSet = true;
+            _password = string.Empty;
+            _confirmPassword = string.Empty;
+        }
+        else
+        {
+            _errorMessage = "Failed to set password. Please try again.";
+        }
+    }
+
+    private async Task Login()
+    {
+        _errorMessage = string.Empty;
+        
+        if (string.IsNullOrWhiteSpace(_password))
+        {
+            _errorMessage = "Please enter your password!";
+            return;
+        }
+        
+        // Try to login
+        var success = await AuthService.LoginAsync(_password);
+        
+        if (success)
+        {
+            // Redirect to dashboard
+            Navigation.NavigateTo("/dashboard");
+        }
+        else
+        {
+            _errorMessage = "Incorrect password!";
+            _password = string.Empty;
+        }
+    }
+}

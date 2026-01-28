@@ -1,0 +1,352 @@
+﻿@page "/write-entry"
+@inject JournalService JournalService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Write Entry - Personal Journal</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">✍️ Write Journal Entry</MudText>
+
+@if (_isLoading)
+{
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+}
+else
+{
+    <MudCard Elevation="2">
+        <MudCardContent>
+            <MudGrid>
+                <!-- Date Selection -->
+                <MudItem xs="12" md="6">
+                    <MudDatePicker Label="Entry Date" 
+                                  @bind-Date="_selectedDate"
+                                  MaxDate="DateTime.Today"
+                                  Editable="true"
+                                  Variant="Variant.Outlined"
+                                  OnDateChanged="OnDateChanged" />
+                </MudItem>
+
+                <!-- Entry exists indicator -->
+                @if (_existingEntry != null)
+                {
+                    <MudItem xs="12">
+                        <MudAlert Severity="Severity.Info">
+                            Editing entry for @_existingEntry.EntryDate.ToString("MMMM dd, yyyy")
+                        </MudAlert>
+                    </MudItem>
+                }
+
+                <!-- Title -->
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_title" 
+                                 Label="Title (Optional)" 
+                                 Variant="Variant.Outlined"
+                                 HelperText="Give your entry a title" />
+                </MudItem>
+
+                <!-- Content -->
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_content" 
+                                 Label="Write your thoughts..." 
+                                 Variant="Variant.Outlined"
+                                 Lines="10"
+                                 HelperText="Supports Markdown: **bold**, *italic*, # headings, - lists" />
+                </MudItem>
+
+                <!-- Word Count -->
+                <MudItem xs="12">
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        Word count: @CountWords(_content)
+                    </MudText>
+                </MudItem>
+
+                <!-- Primary Mood (Required) -->
+                <MudItem xs="12" md="4">
+                    <MudSelect @bind-Value="_primaryMood" 
+                              Label="Primary Mood *" 
+                              Variant="Variant.Outlined"
+                              Required="true"
+                              HelperText="Choose your main mood">
+                        <MudSelectItem Value="@("")">-- Select Mood --</MudSelectItem>
+                        @foreach (var mood in MoodOptions.AllMoods())
+                        {
+                            <MudSelectItem Value="@mood.Key">
+                                @mood.Key (@mood.Value)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <!-- Secondary Mood 1 (Optional) -->
+                <MudItem xs="12" md="4">
+                    <MudSelect @bind-Value="_secondaryMood1" 
+                              Label="Secondary Mood 1" 
+                              Variant="Variant.Outlined"
+                              HelperText="Optional">
+                        <MudSelectItem Value="@("")">-- None --</MudSelectItem>
+                        @foreach (var mood in MoodOptions.AllMoods())
+                        {
+                            <MudSelectItem Value="@mood.Key">
+                                @mood.Key (@mood.Value)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <!-- Secondary Mood 2 (Optional) -->
+                <MudItem xs="12" md="4">
+                    <MudSelect @bind-Value="_secondaryMood2" 
+                              Label="Secondary Mood 2" 
+                              Variant="Variant.Outlined"
+                              HelperText="Optional">
+                        <MudSelectItem Value="@("")">-- None --</MudSelectItem>
+                        @foreach (var mood in MoodOptions.AllMoods())
+                        {
+                            <MudSelectItem Value="@mood.Key">
+                                @mood.Key (@mood.Value)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <!-- Category -->
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="_category" 
+                                 Label="Category (Optional)" 
+                                 Variant="Variant.Outlined"
+                                 HelperText="E.g., Personal, Work, Health" />
+                </MudItem>
+
+                <!-- Tags -->
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="_tags" 
+                                 Label="Tags (Optional)" 
+                                 Variant="Variant.Outlined"
+                                 HelperText="Separate with commas: work, health, family" />
+                </MudItem>
+
+                <!-- Pre-built Tags -->
+                <MudItem xs="12">
+                    <MudText Typo="Typo.body2" GutterBottom="true">Quick Tags:</MudText>
+                    <MudChipSet @bind-SelectedChips="_selectedTags" MultiSelection="true" Filter="true">
+                        @foreach (var tag in TagOptions.PrebuiltTags.Take(15))
+                        {
+                            <MudChip Text="@tag" Color="Color.Primary" Variant="Variant.Outlined">@tag</MudChip>
+                        }
+                    </MudChipSet>
+                </MudItem>
+
+                <!-- Action Buttons -->
+                <MudItem xs="12">
+                    <MudStack Row="true" Spacing="3">
+                        <MudButton Variant="Variant.Filled" 
+                                  Color="Color.Primary" 
+                                  StartIcon="@Icons.Material.Filled.Save"
+                                  OnClick="SaveEntry"
+                                  Disabled="_isSaving">
+                            @(_isSaving ? "Saving..." : "Save Entry")
+                        </MudButton>
+
+                        @if (_existingEntry != null)
+                        {
+                            <MudButton Variant="Variant.Filled" 
+                                      Color="Color.Error" 
+                                      StartIcon="@Icons.Material.Filled.Delete"
+                                      OnClick="DeleteEntry">
+                                Delete
+                            </MudButton>
+                        }
+
+                        <MudButton Variant="Variant.Outlined" 
+                                  Color="Color.Secondary" 
+                                  OnClick="@(() => Navigation.NavigateTo("/dashboard"))">
+                            Cancel
+                        </MudButton>
+                    </MudStack>
+                </MudItem>
+            </MudGrid>
+        </MudCardContent>
+    </MudCard>
+}
+
+@code {
+    private bool _isLoading = true;
+    private bool _isSaving = false;
+    private DateTime? _selectedDate = DateTime.Today;
+    private JournalEntry? _existingEntry;
+
+    private string _title = string.Empty;
+    private string _content = string.Empty;
+    private string _primaryMood = string.Empty;
+    private string _secondaryMood1 = string.Empty;
+    private string _secondaryMood2 = string.Empty;
+    private string _category = string.Empty;
+    private string _tags = string.Empty;
+    private MudChip[]? _selectedTags = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEntryForDate();
+        _isLoading = false;
+    }
+
+    private async Task OnDateChanged(DateTime? newDate)
+    {
+        _selectedDate = newDate;
+        await LoadEntryForDate();
+    }
+
+    private async Task LoadEntryForDate()
+    {
+        if (_selectedDate == null) return;
+
+        var date = DateOnly.FromDateTime(_selectedDate.Value);
+        _existingEntry = await JournalService.GetEntryByDateAsync(date);
+
+        if (_existingEntry != null)
+        {
+            // Load existing entry data
+            _title = _existingEntry.Title;
+            _content = _existingEntry.Content;
+            _primaryMood = _existingEntry.PrimaryMood;
+            _secondaryMood1 = _existingEntry.SecondaryMood1 ?? string.Empty;
+            _secondaryMood2 = _existingEntry.SecondaryMood2 ?? string.Empty;
+            _category = _existingEntry.Category ?? string.Empty;
+            _tags = _existingEntry.Tags;
+        }
+        else
+        {
+            // Clear form for new entry
+            _title = string.Empty;
+            _content = string.Empty;
+            _primaryMood = string.Empty;
+            _secondaryMood1 = string.Empty;
+            _secondaryMood2 = string.Empty;
+            _category = string.Empty;
+            _tags = string.Empty;
+        }
+    }
+
+    private async Task SaveEntry()
+    {
+        // Validate
+        if (string.IsNullOrWhiteSpace(_primaryMood))
+        {
+            Snackbar.Add("Please select a primary mood!", Severity.Error);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_content))
+        {
+            Snackbar.Add("Please write some content!", Severity.Error);
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            // Combine manual tags and selected chip tags
+            var allTags = new List<string>();
+            if (!string.IsNullOrWhiteSpace(_tags))
+            {
+                allTags.AddRange(_tags.Split(',').Select(t => t.Trim()));
+            }
+            if (_selectedTags != null)
+            {
+                allTags.AddRange(_selectedTags.Select(c => c.Text));
+            }
+            var combinedTags = string.Join(",", allTags.Distinct());
+
+            if (_existingEntry != null)
+            {
+                // Update existing entry
+                _existingEntry.Title = _title;
+                _existingEntry.Content = _content;
+                _existingEntry.PrimaryMood = _primaryMood;
+                _existingEntry.PrimaryMoodCategory = MoodOptions.GetCategory(_primaryMood);
+                _existingEntry.SecondaryMood1 = string.IsNullOrWhiteSpace(_secondaryMood1) ? null : _secondaryMood1;
+                _existingEntry.SecondaryMood1Category = string.IsNullOrWhiteSpace(_secondaryMood1) ? null : MoodOptions.GetCategory(_secondaryMood1);
+                _existingEntry.SecondaryMood2 = string.IsNullOrWhiteSpace(_secondaryMood2) ? null : _secondaryMood2;
+                _existingEntry.SecondaryMood2Category = string.IsNullOrWhiteSpace(_secondaryMood2) ? null : MoodOptions.GetCategory(_secondaryMood2);
+                _existingEntry.Category = _category;
+                _existingEntry.Tags = combinedTags;
+
+                var success = await JournalService.UpdateEntryAsync(_existingEntry);
+                
+                if (success)
+                {
+                    Snackbar.Add("Entry updated successfully!", Severity.Success);
+                    Navigation.NavigateTo("/dashboard");
+                }
+                else
+                {
+                    Snackbar.Add("Failed to update entry.", Severity.Error);
+                }
+            }
+            else
+            {
+                // Create new entry
+                var newEntry = new JournalEntry
+                {
+                    EntryDate = DateOnly.FromDateTime(_selectedDate!.Value),
+                    Title = _title,
+                    Content = _content,
+                    PrimaryMood = _primaryMood,
+                    PrimaryMoodCategory = MoodOptions.GetCategory(_primaryMood),
+                    SecondaryMood1 = string.IsNullOrWhiteSpace(_secondaryMood1) ? null : _secondaryMood1,
+                    SecondaryMood1Category = string.IsNullOrWhiteSpace(_secondaryMood1) ? null : MoodOptions.GetCategory(_secondaryMood1),
+                    SecondaryMood2 = string.IsNullOrWhiteSpace(_secondaryMood2) ? null : _secondaryMood2,
+                    SecondaryMood2Category = string.IsNullOrWhiteSpace(_secondaryMood2) ? null : MoodOptions.GetCategory(_secondaryMood2),
+                    Category = _category,
+                    Tags = combinedTags
+                };
+
+                var created = await JournalService.CreateEntryAsync(newEntry);
+                
+                if (created != null)
+                {
+                    Snackbar.Add("Entry created successfully!", Severity.Success);
+                    Navigation.NavigateTo("/dashboard");
+                }
+                else
+                {
+                    Snackbar.Add("Failed to create entry. An entry may already exist for this date.", Severity.Error);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task DeleteEntry()
+    {
+        if (_existingEntry == null) return;
+
+        var success = await JournalService.DeleteEntryAsync(_existingEntry.Id);
+        
+        if (success)
+        {
+            Snackbar.Add("Entry deleted successfully!", Severity.Success);
+            Navigation.NavigateTo("/dashboard");
+        }
+        else
+        {
+            Snackbar.Add("Failed to delete entry.", Severity.Error);
+        }
+    }
+
+    private int CountWords(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return 0;
+
+        return text.Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length;
+    }
+}

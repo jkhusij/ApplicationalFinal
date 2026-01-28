@@ -1,0 +1,43 @@
+﻿@page "/analytics"
+@inject<Component />
+<PageTitle>Analytics - JournalApp</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">📊 Analytics</MudText>
+
+@if (_isLoading)
+{
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+}
+else
+{
+    <MudGrid>
+        @* ... Your existing Analytics Cards ... *@
+
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="2">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">🏷️ Top 10 Tags</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    @if (_mostUsedTags != null && _mostUsedTags.Any())
+                    {
+                        <MudList T="KeyValuePair<string, int>" Dense="true">
+                            @foreach (var tag in _mostUsedTags.Take(10))
+                            {
+                                <MudListItem T="KeyValuePair<string, int>">
+                                    <div style="display: flex; justify-content: space-between; width: 100%;">
+                                        <MudChip T="string" Size="Size.Small">@tag.Key</MudChip>
+                                        <MudText>@tag.Value uses</MudText>
+                                    </div>
+                                </MudListItem>
+                            }
+                        </MudList>
+                    }
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+}
+@* This closing brace for 'else' is critical *@
